@@ -33,7 +33,7 @@ def ayt(c,t,**k): k.setdefault('reply_markup',KB); return tg('sendMessage',chat_
 def yukla():
     try: st=json.load(open(HOLAT,encoding='utf8'))
     except (FileNotFoundError,ValueError): st={}
-    for k,v in dict(offset=0,chat={},loyiha={},n=0,guruh=[]).items(): st.setdefault(k,v)
+    for k,v in dict(offset=0,chat={},loyiha={},n=0,guruh=[],azo={},sorov={}).items(): st.setdefault(k,v)
     return st
 def saqla():
     with qulf:
@@ -73,7 +73,17 @@ def ishchi():
 def navbat(c,f,*a):
     n=ISH.unfinished_tasks; ISH.put((f,c,*a)); 
     if n: ayt(c,f"⏳ Navbatga qo'shildi, oldinda {n} ta ish bor.")
-def ruxsat(c,u): return u in EGA or c in st['guruh']
+def ruxsat(c,u): return u in EGA or c in st['guruh'] or str(u) in st['azo']
+def sora(c,f):
+    """a stranger pressed Start in private: ask the owner once"""
+    u=str(f['id']); ism=(' '.join(x for x in(f.get('first_name'),f.get('last_name')) if x) or 'Nomsiz')[:60]; un=f.get('username')
+    if u in st['sorov']: return ayt(c,"⏳ So'rovingiz egasiga yuborilgan, javobini kuting.",reply_markup=None)
+    if len(st['sorov'])>=30: return
+    st['sorov'][u]=ism+(f' (@{un})' if un else ''); saqla(); ayt(c,"Bu shaxsiy bot. Egasidan ruxsat so'radim, ruxsat bersa yozaman.",reply_markup=None)
+    for e in EGA: ayt(e,f"👤 Botdan foydalanmoqchi: {st['sorov'][u]}\n\nRuxsat berasizmi?",reply_markup={'inline_keyboard':[[{'text':'✅ Ruxsat','callback_data':f'ber:{u}'},{'text':"❌ Yo'q",'callback_data':f'rad:{u}'}]]})
+def azolar(c):
+    if not st['azo']: return ayt(c,"Hozircha botdan faqat siz foydalanasiz.\n\nOdam qo'shish: u botga kirib Start bossin, sizga so'rov keladi.")
+    ayt(c,"👥 Foydalanuvchilar. Olib tashlash uchun ismini bosing:",reply_markup={'inline_keyboard':[[{'text':'❌ '+i,'callback_data':f'chiq:{k}'}] for k,i in st['azo'].items()]})
 def yangi(c,tur,matn):
     st['n']+=1; n=st['n']; st['loyiha'][str(n)]=dict(tur=tur,matn=matn,izoh=[],chat=c,holat='yangi'); st['chat'][str(c)]={}; saqla(); ayt(c,"✍️ Senariyni o'qib, sahnalarga bo'lyapman. "+("Taxminan 1 daqiqa." if tur=='short' else "Taxminan 5 daqiqa.")); navbat(c,reja_ish,n)
 def xabar(m):
@@ -81,9 +91,10 @@ def xabar(m):
     if not t: return
     if t.startswith('/start') and u in EGA and c<0 and c not in st['guruh']: st['guruh'].append(c); saqla()
     if not ruxsat(c,u): 
-        if t.startswith('/start'): ayt(c,'Bu shaxsiy bot.',reply_markup=None)
+        if t.startswith('/start'): (sora(c,m['from']) if c>0 and u else ayt(c,'Bu shaxsiy bot.',reply_markup=None))
         return
     s=st['chat'].setdefault(str(c),{}); k=t.lower()
+    if t.startswith('/azolar') and u in EGA and c>0: return azolar(c)
     if t.startswith(('/start','/help')) or 'yordam' in k and len(t)<14: return ayt(c,YORDAM)
     if k in('📱 short','short','/short','🎬 long','long','/long'): s.clear(); s['tur']='short' if 'short' in k else 'long'; saqla(); return ayt(c,f"{NOM[s['tur']]}\n\n✍️ Endi senariyni yozing: kim, qayerda, nima bo'ladi va qanday tugaydi.")
     if s.get('ozg'): n=s.pop('ozg'); saqla(); ayt(c,"✍️ O'zgartiryapman..."); return navbat(c,reja_ish,n,t)
@@ -96,6 +107,14 @@ def bosish(q):
     c=q['message']['chat']['id']; tg('answerCallbackQuery',callback_query_id=q['id'])
     if not ruxsat(c,q['from']['id']): return
     a,b=q['data'].split(':'); s=st['chat'].setdefault(str(c),{})
+    if a in('ber','rad','chiq'):
+        if q['from']['id'] not in EGA: return
+        if a=='chiq':
+            i=st['azo'].pop(b,None); saqla(); return ayt(c,f"{i} olib tashlandi." if i else 'Bu odam ro\'yxatda yo\'q.')
+        i=st['sorov'].pop(b,None)
+        if not i: return ayt(c,"Bu so'rovga javob berilgan.")
+        if a=='ber': st['azo'][b]=i
+        saqla(); ayt(c,f"✅ {i} endi botdan foydalana oladi.\nRo'yxat: /azolar" if a=='ber' else f"❌ {i} rad etildi."); return ayt(int(b),"✅ Ruxsat berildi!\n\n"+YORDAM) if a=='ber' else None
     if a=='tur': 
         if s.get('matn'): yangi(c,b,s['matn'])
         return
