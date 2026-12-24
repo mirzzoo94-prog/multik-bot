@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: multik-qongiroq
+    runtime: python
+    plan: free
+    rootDir: qongiroq
+    buildCommand: "true"
+    startCommand: python server.py
+    autoDeployTrigger: "off"
+    envVars:
+      - key: GH_KALIT
+        sync: false
