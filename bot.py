@@ -16,7 +16,7 @@ KB={'keyboard':[['📱 Short','🎬 Long'],['ℹ️ Yordam']],'resize_keyboard':
 NOM={'short':'📱 Short (tik, taxminan 1 daqiqa)','long':'🎬 Long (yotiq, 4-5 daqiqa)'}
 YORDAM=("Salom! Men senariyingizdan multik yasayman 🎬\n\n1. 📱 Short yoki 🎬 Long ni tanlang.\n2. Senariyni yozing (o'zbekcha bo'laveradi).\n3. Men uni sahnalarga bo'lib, qisqacha aytib beraman. ✅ Yasa ni bossangiz, video tayyorlayman.\n\n"
  "Qahramonlar: 🧍 ozg'in (galstukli), 🧍 semiz (kepkali), 👧 qiz, 👨 bosh (mo'ylovli: hakam, o'qituvchi, politsiya, sotuvchi...).\n\n"
- "Video yoqmasa, ✏️ O'zgartir ni bosib nimani o'zgartirishni yozing.\nQahramonlar so'z aytmaydi, tovush va harakat bilan gaplashadi.\n\n"+("⏱ Birinchi javob 10-30 daqiqa kechikishi mumkin: serverda bot vaqti-vaqti bilan uyg'onadi. Suhbat boshlangach darrov javob beradi." if BULUT else "⏱ Short: 5-10 daqiqa, Long: 25-45 daqiqa.\n⚠️ Bot kompyuter yoniq paytda ishlaydi."))
+ "Video yoqmasa, ✏️ O'zgartir ni bosib nimani o'zgartirishni yozing.\nQahramonlar so'z aytmaydi, tovush va harakat bilan gaplashadi.\n\n"+("⏱ Birinchi javob 1-3 daqiqada keladi (bot uyg'onadi), keyin darrov javob beradi." if BULUT else "⏱ Short: 5-10 daqiqa, Long: 25-45 daqiqa.\n⚠️ Bot kompyuter yoniq paytda ishlaydi."))
 def tg(method,files=None,**p):
     p={k:v for k,v in p.items() if v is not None}          # Telegram refuses null fields
     for a in range(4):
