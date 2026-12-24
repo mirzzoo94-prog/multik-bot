@@ -1,0 +1,25 @@
+"""Door bell for the bot: Telegram knocks here, this starts the GitHub run, the run reads the message itself.
+We answer 503 on purpose: Telegram then keeps the message, and the bot picks it up with getUpdates."""
+import hashlib, hmac, json, os, threading, time, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+IZ=os.environ.get('SIR_IZI') or 'd1b743e43cb482ac155cb371f3a1349b9ac35fbb6c7e9409ced67838ec916cde'         # sha256 of the webhook secret; the secret itself is not here
+OMBOR=os.environ.get('OMBOR','mirzzoo94-prog/multik-bot'); KALIT=os.environ.get('GH_KALIT','').strip(); API=os.environ.get('GH_API','https://api.github.com')
+oxirgi=0.; qulf=threading.Lock()
+def uygot():
+    global oxirgi
+    with qulf:
+        if time.time()-oxirgi<100: return 'yaqinda'
+        q=urllib.request.Request(f'{API}/repos/{OMBOR}/actions/workflows/bot.yml/dispatches',data=b'{"ref":"main"}',method='POST',headers={'Authorization':'Bearer '+KALIT,'Accept':'application/vnd.github+json','User-Agent':'bell'})
+        try:
+            with urllib.request.urlopen(q,timeout=20) as r: oxirgi=time.time(); print('uygotildi',r.status,flush=True); return 'ok'
+        except Exception as x: oxirgi=time.time()-85; print('xato',getattr(x,'code',type(x).__name__),flush=True); return 'xato'
+class H(BaseHTTPRequestHandler):
+    def _j(s,k,t): b=t.encode(); s.send_response(k); s.send_header('Content-Length',str(len(b))); s.end_headers(); s.command!='HEAD' and s.wfile.write(b)
+    def do_GET(s): s._j(200,'kalit bor' if KALIT else 'kalit yoq')
+    do_HEAD=do_GET
+    def do_POST(s):
+        s.rfile.read(min(int(s.headers.get('Content-Length') or 0),1<<20)); x=s.headers.get('X-Telegram-Bot-Api-Secret-Token','')
+        if s.path!='/t' or not hmac.compare_digest(hashlib.sha256(x.encode()).hexdigest(),IZ): return s._j(403,'yoq')
+        uygot(); s._j(503,'keyinroq')
+    def log_message(s,*a): pass
+if __name__=='__main__': ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','10000'))),H).serve_forever()

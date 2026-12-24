@@ -32,5 +32,6 @@ jobs:
           OWNER_ID: ${{ secrets.OWNER_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HOLAT_KALIT: ${{ secrets.HOLAT_KALIT }}
+          QONGIROQ: ${{ vars.QONGIROQ }}
           PYTHONIOENCODING: utf-8
         run: python -u bulut.py

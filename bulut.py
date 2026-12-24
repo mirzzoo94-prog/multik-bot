@@ -1,7 +1,7 @@
 """Run the bot on GitHub Actions: python bulut.py
 A scheduled run answers what is waiting, stays while there is work or a conversation, then stops.
 Scenarios and chats are kept in holat.bin, encrypted with the HOLAT_KALIT secret, because the repository is public."""
-import glob, io, os, subprocess, sys, tarfile, threading, time, traceback
+import hashlib, io, os, subprocess, sys, tarfile, threading, time, traceback
 import bot
 FAYL=os.path.join(bot.ROOT,'holat.bin'); SUHBAT=12*60; CHEGARA=5*3600
 def _ssl(b,*a):
@@ -30,7 +30,17 @@ def yop():
             if g('push','-q')==0: return
             g('pull','-q','--rebase'); time.sleep(2)
         print('holat saqlanmadi')
+def sir(): return hashlib.sha256(('qongiroq'+os.environ['HOLAT_KALIT']).encode()).hexdigest()
+def qongiroq(yoq):
+    """while we run we read messages ourselves; when we leave, Telegram rings the bell for the next one"""
+    url=os.environ.get('QONGIROQ','')
+    if not yoq: bot.tg('deleteWebhook',drop_pending_updates=False)
+    elif url: print('qongiroq',bool(bot.tg('setWebhook',url=url+'/t',secret_token=sir(),allowed_updates=['message','callback_query'],max_connections=1)))
 def asosiy():
+    qongiroq(False)
+    try: _asosiy()
+    finally: qongiroq(True)
+def _asosiy():
     if not bot.TOKEN or not bot.EGA: sys.exit('TELEGRAM_TOKEN va OWNER_ID kerak')
     och(); t0=time.time(); oxirgi=0; yozildi=time.time(); eski=None
     threading.Thread(target=bot.ishchi,daemon=True).start()
