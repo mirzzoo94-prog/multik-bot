@@ -1,0 +1,137 @@
+"""Multik bot: a scenario in, a finished cartoon out. Runs on this PC with long polling.
+start: python bot.py      (.env holds TELEGRAM_TOKEN and OWNER_ID, .env.gemini holds GEMINI_API_KEY)"""
+import json, os, re, socket, subprocess, sys, threading, time, traceback, queue
+import requests
+ROOT=os.path.dirname(os.path.abspath(__file__)); DATA=os.path.join(ROOT,'data'); TMP=os.path.join(ROOT,'tmp')
+for f in ('.env','.env.gemini'):
+    if os.path.exists(os.path.join(ROOT,f)):
+        for l in open(os.path.join(ROOT,f),encoding='utf-8-sig'):
+            if '=' in l and not l.startswith('#'): k,v=l.strip().split('=',1); os.environ.setdefault(k.strip(),v.strip().strip('"'))
+os.environ['MULTIK_TMP']=TMP
+from multik import senariy, musiqa
+TOKEN=os.environ.get('TELEGRAM_TOKEN',''); EGA={int(x) for x in os.environ.get('OWNER_ID','').replace(' ','').split(',') if x}
+HOLAT=os.path.join(DATA,'holat.json'); qulf=threading.RLock(); ISH=queue.Queue()
+BULUT=bool(os.environ.get('GITHUB_ACTIONS'))
+KB={'keyboard':[['📱 Short','🎬 Long'],['ℹ️ Yordam']],'resize_keyboard':True}
+NOM={'short':'📱 Short (tik, taxminan 1 daqiqa)','long':'🎬 Long (yotiq, 4-5 daqiqa)'}
+YORDAM=("Salom! Men senariyingizdan multik yasayman 🎬\n\n1. 📱 Short yoki 🎬 Long ni tanlang.\n2. Senariyni yozing (o'zbekcha bo'laveradi).\n3. Men uni sahnalarga bo'lib, qisqacha aytib beraman. ✅ Yasa ni bossangiz, video tayyorlayman.\n\n"
+ "Qahramonlar: 🧍 ozg'in (galstukli), 🧍 semiz (kepkali), 👧 qiz, 👨 bosh (mo'ylovli: hakam, o'qituvchi, politsiya, sotuvchi...).\n\n"
+ "Video yoqmasa, ✏️ O'zgartir ni bosib nimani o'zgartirishni yozing.\nQahramonlar so'z aytmaydi, tovush va harakat bilan gaplashadi.\n\n"+("⏱ Birinchi javob 10-30 daqiqa kechikishi mumkin: serverda bot vaqti-vaqti bilan uyg'onadi. Suhbat boshlangach darrov javob beradi." if BULUT else "⏱ Short: 5-10 daqiqa, Long: 25-45 daqiqa.\n⚠️ Bot kompyuter yoniq paytda ishlaydi."))
+def tg(method,files=None,**p):
+    p={k:v for k,v in p.items() if v is not None}          # Telegram refuses null fields
+    for a in range(4):
+        op={}
+        try:
+            if files: op={k:(n,open(f,'rb'),m) for k,(n,f,m) in files.items()}
+            r=requests.post(f'https://api.telegram.org/bot{TOKEN}/{method}',data=p if files else None,json=None if files else p,files=op or None,timeout=(30,900) if files else 70); j=r.json()
+            if j.get('ok'): return j['result']
+            if r.status_code==429: time.sleep(j.get('parameters',{}).get('retry_after',5)+1); continue
+            print('telegram',method,j.get('description')); return None
+        except (requests.RequestException,ValueError) as x: print('tarmoq',method,type(x).__name__); time.sleep(4)      # str(x) would show the token
+        finally: [f.close() for _,f,_ in op.values()]
+def ayt(c,t,**k): k.setdefault('reply_markup',KB); return tg('sendMessage',chat_id=c,text=t[:4000],**k)
+def yukla():
+    try: st=json.load(open(HOLAT,encoding='utf8'))
+    except (FileNotFoundError,ValueError): st={}
+    for k,v in dict(offset=0,chat={},loyiha={},n=0,guruh=[]).items(): st.setdefault(k,v)
+    return st
+def saqla():
+    with qulf:
+        os.makedirs(DATA,exist_ok=True); json.dump(st,open(HOLAT+'.t','w',encoding='utf8'),ensure_ascii=False); os.replace(HOLAT+'.t',HOLAT)
+st=yukla()
+def tugma(n,tayyor=False): return {'inline_keyboard':[[{'text':'🔁 Qayta yasa' if tayyor else '✅ Yasa','callback_data':f'yasa:{n}'},{'text':"✏️ O'zgartir",'callback_data':f'ozg:{n}'}]]+([] if tayyor else [[{'text':'🎲 Boshqacha qil','callback_data':f'yana:{n}'},{'text':'❌ Bekor','callback_data':f'bekor:{n}'}]])}
+def reja_ish(c,n,izoh=None):
+    L=st['loyiha'][str(n)]; p=os.path.join(DATA,f'{n}.json'); eski=None
+    if izoh and os.path.exists(p+'.raw'): eski=json.load(open(p+'.raw',encoding='utf8'))
+    tg('sendChatAction',chat_id=c,action='typing')
+    try: r,raw=senariy.yoz_reja(L['matn']+('\n(Earlier wishes: '+'; '.join(L['izoh'])+')' if L['izoh'] else ''),L['tur'],eski,izoh)
+    except senariy.Xato as x: return ayt(c,f"😕 Senariyni sahnalarga bo'lib bo'lmadi ({x}). Birozdan keyin qayta urinib ko'ring.",reply_markup=tugma(n))
+    if izoh: L['izoh'].append(izoh)
+    json.dump(r,open(p,'w',encoding='utf8'),ensure_ascii=False); json.dump(raw,open(p+'.raw','w',encoding='utf8'),ensure_ascii=False); L['holat']='reja'; saqla(); d=senariy.uzunlik(r)
+    ayt(c,f"🎬 {r['title']}\n\n{r['summary']}\n\n🎥 {len(r['shots'])-1} ta sahna, {int(d//60)}:{int(d%60):02d}\n\nYasaymi?",reply_markup=tugma(n))
+def video_ish(c,n):
+    p=os.path.join(DATA,f'{n}.json'); L=st['loyiha'][str(n)]
+    if not os.path.exists(p): return ayt(c,"Bu loyihaning rejasi topilmadi. Senariyni qayta yuboring.")
+    r=json.load(open(p,encoding='utf8')); d=senariy.uzunlik(r); out=os.path.join(DATA,f'multik_{n}.mp4'); L['holat']='video'; saqla()
+    m=ayt(c,f"🎨 Chizyapman... taxminan {max(3,round(d*24*(.07 if BULUT else .2)/60))} daqiqa.",reply_markup=None); t0=time.time(); oxir=0; log=[]
+    os.makedirs(TMP,exist_ok=True); fl=0x4000 if os.name=='nt' else 0          # below-normal priority: the PC stays usable
+    P=subprocess.Popen([sys.executable,'-u','-m','multik.yasa',p,out,'4' if BULUT else '2'],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace',creationflags=fl,env={**os.environ,'PYTHONIOENCODING':'utf-8'})
+    for l in P.stdout:
+        log.append(l); q=re.match(r'sahna (\d+)/(\d+)',l)
+        if q and m and time.time()-oxir>25: oxir=time.time(); a,b=map(int,q.groups()); tg('editMessageText',chat_id=c,message_id=m['message_id'],text=f"🎨 Chizyapman... {a}/{b} sahna tayyor")
+    if P.wait() or not os.path.exists(out): L['holat']='xato'; saqla(); print(''.join(log[-15:])); return ayt(c,"😕 Video yasashda xato chiqdi. Qayta urinib ko'rish uchun tugmani bosing.",reply_markup=tugma(n))
+    w,h=('720','1280') if L['tur']=='short' else ('1280','720'); tg('sendChatAction',chat_id=c,action='upload_video')
+    ok=tg('sendVideo',files={'video':(f'multik_{n}.mp4',out,'video/mp4')},chat_id=str(c),caption=r['title'][:900],width=w,height=h,duration=str(int(d)),supports_streaming='true',reply_markup=json.dumps(tugma(n,True)))
+    if not ok: L['holat']='xato'; saqla(); return ayt(c,"Video tayyor, lekin Telegramga yuborib bo'lmadi. Tugmani bossangiz, qayta urinaman.",reply_markup=tugma(n))
+    L['holat']='tayyor'; saqla(); ayt(c,'📋 YouTube uchun:\n\n'+r['title']+('\n\n' if L['tur']=='long' else ' #shorts\n\n')+r['description']+'\n\n'+musiqa.mualliflik(r)+'\n\n'+', '.join(r['tags'])); print('yuborildi',n,round(time.time()-t0),'s')
+def ishchi():
+    while True:
+        f,*a=ISH.get()
+        try: f(*a)
+        except Exception: traceback.print_exc(); ayt(a[0],"😕 Kutilmagan xato chiqdi. Yana bir marta urinib ko'ring.")
+        finally: ISH.task_done()
+def navbat(c,f,*a):
+    n=ISH.unfinished_tasks; ISH.put((f,c,*a)); 
+    if n: ayt(c,f"⏳ Navbatga qo'shildi, oldinda {n} ta ish bor.")
+def ruxsat(c,u): return u in EGA or c in st['guruh']
+def yangi(c,tur,matn):
+    st['n']+=1; n=st['n']; st['loyiha'][str(n)]=dict(tur=tur,matn=matn,izoh=[],chat=c,holat='yangi'); st['chat'][str(c)]={}; saqla(); ayt(c,"✍️ Senariyni o'qib, sahnalarga bo'lyapman. "+("Taxminan 1 daqiqa." if tur=='short' else "Taxminan 5 daqiqa.")); navbat(c,reja_ish,n)
+def xabar(m):
+    c=m['chat']['id']; u=m.get('from',{}).get('id'); t=(m.get('text') or m.get('caption') or '').strip(); t=re.sub(r'@\w+bot\b','',t,flags=re.I).strip()
+    if not t: return
+    if t.startswith('/start') and u in EGA and c<0 and c not in st['guruh']: st['guruh'].append(c); saqla()
+    if not ruxsat(c,u): 
+        if t.startswith('/start'): ayt(c,'Bu shaxsiy bot.',reply_markup=None)
+        return
+    s=st['chat'].setdefault(str(c),{}); k=t.lower()
+    if t.startswith(('/start','/help')) or 'yordam' in k and len(t)<14: return ayt(c,YORDAM)
+    if k in('📱 short','short','/short','🎬 long','long','/long'): s.clear(); s['tur']='short' if 'short' in k else 'long'; saqla(); return ayt(c,f"{NOM[s['tur']]}\n\n✍️ Endi senariyni yozing: kim, qayerda, nima bo'ladi va qanday tugaydi.")
+    if s.get('ozg'): n=s.pop('ozg'); saqla(); ayt(c,"✍️ O'zgartiryapman..."); return navbat(c,reja_ish,n,t)
+    if s.get('tur'):
+        if len(t)<12: return ayt(c,"Biroz batafsilroq yozing: kim, qayerda, nima bo'ladi?")
+        return yangi(c,s['tur'],t)
+    if len(t)>=25: s['matn']=t; saqla(); return ayt(c,"Senariyni oldim. Qaysi turda yasay?",reply_markup={'inline_keyboard':[[{'text':'📱 Short','callback_data':'tur:short'},{'text':'🎬 Long','callback_data':'tur:long'}]]})
+    if c>0: ayt(c,"Avval 📱 Short yoki 🎬 Long ni tanlang, keyin senariyni yozing.")
+def bosish(q):
+    c=q['message']['chat']['id']; tg('answerCallbackQuery',callback_query_id=q['id'])
+    if not ruxsat(c,q['from']['id']): return
+    a,b=q['data'].split(':'); s=st['chat'].setdefault(str(c),{})
+    if a=='tur': 
+        if s.get('matn'): yangi(c,b,s['matn'])
+        return
+    L=st['loyiha'].get(b)
+    if not L or L['chat']!=c: return ayt(c,'Bu loyiha topilmadi.')
+    if a=='yasa':
+        if L['holat'] in('navbat','video'): return ayt(c,'Bu video allaqachon yasalyapti 🙂')
+        if not os.path.exists(os.path.join(DATA,b+'.json')): return navbat(c,reja_ish,b)
+        L['holat']='navbat'; saqla(); navbat(c,video_ish,b)
+    elif a=='ozg': s.clear(); s['ozg']=b; saqla(); ayt(c,"✏️ Nimani o'zgartiray? Yozing.")
+    elif a=='yana': ayt(c,'🎲 Boshqacha variant oʻylayapman...'); navbat(c,reja_ish,b)
+    elif a=='bekor': s.clear(); saqla(); ayt(c,'❌ Bekor qilindi.')
+def ishla(u):
+    if 'message' in u: xabar(u['message'])
+    elif 'callback_query' in u: bosish(u['callback_query'])
+def uygoq():
+    """keep this PC from sleeping while the bot runs; Windows goes back to normal when it stops"""
+    if os.name!='nt': return
+    import ctypes
+    while True: ctypes.windll.kernel32.SetThreadExecutionState(0x80000001); time.sleep(50)
+def asosiy():
+    s=socket.socket()
+    try: s.bind(('127.0.0.1',47653))         # one copy only
+    except OSError: (print('bot allaqachon ishlayapti'),sys.exit(3))
+    if not TOKEN or not EGA: (print('.env da TELEGRAM_TOKEN va OWNER_ID kerak'),sys.exit(3))
+    threading.Thread(target=ishchi,daemon=True).start()
+    for n,L in st['loyiha'].items():                       # finish what a restart interrupted
+        if L['holat'] in('navbat','video'): ISH.put((video_ish,L['chat'],n))
+        elif L['holat']=='yangi': ISH.put((reja_ish,L['chat'],n))
+    threading.Thread(target=uygoq,daemon=True).start()
+    print('bot ishladi',flush=True)
+    while True:
+        r=tg('getUpdates',offset=st['offset'],timeout=50,allowed_updates=['message','callback_query'])
+        if r is None: time.sleep(5); continue
+        for u in r:
+            st['offset']=u['update_id']+1; saqla()
+            try: ishla(u)
+            except Exception: traceback.print_exc()
+if __name__=='__main__': asosiy()

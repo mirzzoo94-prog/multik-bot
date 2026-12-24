@@ -1,0 +1,16 @@
+.env*
+ish/
+__pycache__/
+*.mp4
+*.wav
+ovozlar/
+data/
+tmp/
+*.bat
+musiqa_fon/Goblin*
+musiqa_fon/Mischief*
+musiqa_fon/Sergio*
+musiqa_fon/Fluffing*
+musiqa_fon/Cheery*
+musiqa_fon/Circus*
+musiqa_fon/Sad*

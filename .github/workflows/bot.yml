@@ -1,0 +1,36 @@
+name: multik-bot
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write             # holat.bin (encrypted) is saved back
+concurrency:
+  group: multik-bot
+  cancel-in-progress: false
+jobs:
+  ishlash:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: ovozlar
+          key: ovozlar-${{ github.run_id }}
+          restore-keys: ovozlar-
+      - run: |
+          git config user.name "multik-bot"
+          git config user.email "multik-bot@users.noreply.github.com"
+      - env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          OWNER_ID: ${{ secrets.OWNER_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HOLAT_KALIT: ${{ secrets.HOLAT_KALIT }}
+          PYTHONIOENCODING: utf-8
+        run: python -u bulut.py
