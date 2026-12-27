@@ -1,6 +1,6 @@
 """Multik bot: a scenario in, a finished cartoon out. Runs on this PC with long polling.
 start: python bot.py      (.env holds TELEGRAM_TOKEN and OWNER_ID, .env.gemini holds GEMINI_API_KEY)"""
-import json, os, re, socket, subprocess, sys, threading, time, traceback, queue
+import json, os, re, socket, subprocess, sys, tempfile, threading, time, traceback, queue
 import requests
 ROOT=os.path.dirname(os.path.abspath(__file__)); DATA=os.path.join(ROOT,'data'); TMP=os.path.join(ROOT,'tmp')
 for f in ('.env','.env.gemini'):
@@ -44,15 +44,34 @@ def reja_ish(c,n,izoh=None):
     L=st['loyiha'][str(n)]; p=os.path.join(DATA,f'{n}.json'); eski=None
     if izoh and os.path.exists(p+'.raw'): eski=json.load(open(p+'.raw',encoding='utf8'))
     tg('sendChatAction',chat_id=c,action='typing')
-    suhbat.tanla('claude' if L.get('gap') and claude_bor(c) else 'gemini')
+    suhbat.tanla('claude' if claude_bor(c) else 'gemini')
     try: r,raw=senariy.yoz_reja(L['matn']+('\n(Earlier wishes: '+'; '.join(L['izoh'])+')' if L['izoh'] else ''),L['tur'],eski,izoh)
     except senariy.Xato as x: return ayt(c,f"😕 Senariyni sahnalarga bo'lib bo'lmadi ({x}). Birozdan keyin qayta urinib ko'ring.",reply_markup=tugma(n))
     if izoh: L['izoh'].append(izoh)
-    json.dump(r,open(p,'w',encoding='utf8'),ensure_ascii=False); json.dump(raw,open(p+'.raw','w',encoding='utf8'),ensure_ascii=False); L['holat']='reja'; saqla(); d=senariy.uzunlik(r)
+    json.dump(r,open(p,'w',encoding='utf8'),ensure_ascii=False); json.dump(raw,open(p+'.raw','w',encoding='utf8'),ensure_ascii=False); L['holat']='reja'; L.pop('korildi',None); saqla(); d=senariy.uzunlik(r)
     ayt(c,f"🎬 {r['title']}\n\n{r['summary']}\n\n🎥 {len(r['shots'])-1} ta sahna, {int(d//60)}:{int(d%60):02d}\n\nYasaymi?",reply_markup=tugma(n))
+def korik_ish(c,n,p):
+    """the owner's films: Claude looks at the frames and repairs the storyboard before the render"""
+    L=st['loyiha'][str(n)]
+    if L.get('korildi') or not claude_bor(c) or not os.path.exists(p+'.raw'): return
+    m=ayt(c,"👀 Chizishdan oldin kadrlarni ko'rib chiqyapman...",reply_markup=None); son=0
+    for q in range(2 if L['tur']=='short' else 1):
+        r=json.load(open(p,encoding='utf8')); raw=json.load(open(p+'.raw',encoding='utf8'))
+        if len(raw.get('shots') or [])!=len(r['shots'])-1: break          # numbers on the sheets would not match
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            subprocess.run([sys.executable,'-m','multik.korik',p,d]+([] if BULUT else ['2']),cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=600)
+            F=sorted(os.path.join(d,f) for f in os.listdir(d)); y=suhbat.koril(raw,F) if F else None
+        if not y: break
+        try: r2=senariy.tozala(y,L['tur'])
+        except senariy.Xato: break
+        json.dump(r2,open(p,'w',encoding='utf8'),ensure_ascii=False); json.dump(y,open(p+'.raw','w',encoding='utf8'),ensure_ascii=False); son+=1
+    L['korildi']=1; saqla()
+    if m: tg('editMessageText',chat_id=c,message_id=m['message_id'],text="👀 Kadrlarni ko'rdim, kamchiliklarini tuzatdim." if son else "👀 Kadrlarni ko'rib chiqdim.")
 def video_ish(c,n):
     p=os.path.join(DATA,f'{n}.json'); L=st['loyiha'][str(n)]
     if not os.path.exists(p): return ayt(c,"Bu loyihaning rejasi topilmadi. Senariyni qayta yuboring.")
+    try: korik_ish(c,n,p)
+    except Exception as x: print('korik xato',type(x).__name__)          # a review must never stop the film
     r=json.load(open(p,encoding='utf8')); d=senariy.uzunlik(r); out=os.path.join(DATA,f'multik_{n}.mp4'); L['holat']='video'; saqla()
     m=ayt(c,f"🎨 Chizyapman... taxminan {max(3,round(d*24*(.07 if BULUT else .2)/60))} daqiqa.",reply_markup=None); t0=time.time(); oxir=0; log=[]
     os.makedirs(TMP,exist_ok=True); fl=0x4000 if os.name=='nt' else 0          # below-normal priority: the PC stays usable

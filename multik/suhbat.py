@@ -1,6 +1,6 @@
 """Conversation mode. Two engines behind one door: Claude Code (the owner's own subscription, so only for the owner's private chat) and Gemini (everybody else).
 Claude gets no tools and none of our secrets: text in, JSON out. The log is public: never print the texts."""
-import json, os, re, shutil, subprocess, tempfile, threading
+import base64, json, os, re, shutil, subprocess, tempfile, threading
 from . import senariy
 from .senariy import Xato
 _m=threading.local(); _q=threading.Lock()
@@ -18,13 +18,18 @@ def ajrat(tx):
     except ValueError: raise Xato('javob buzuq')
     if not isinstance(j,dict): raise Xato('javob buzuq')
     return j
-def claude(prompt,sys):
+def claude(prompt,sys,rasm=()):
+    """rasm: jpg files Claude should look at"""
     E={k:v for k,v in os.environ.items() if k.upper() in('PATH','HOME','USERPROFILE','APPDATA','LOCALAPPDATA','SYSTEMROOT','TEMP','TMP','LANG','CLAUDE_CODE_OAUTH_TOKEN','PATHEXT','COMSPEC')}
     E.update(CLAUDE_CODE_MAX_OUTPUT_TOKENS='64000',DISABLE_AUTOUPDATER='1')
+    kir,F=prompt,['--output-format','json']
+    if rasm:
+        F=['--input-format','stream-json','--output-format','stream-json','--verbose']
+        kir=json.dumps(dict(type='user',message=dict(role='user',content=[dict(type='image',source=dict(type='base64',media_type='image/jpeg',data=base64.b64encode(open(f,'rb').read()).decode())) for f in rasm]+[dict(type='text',text=prompt)])))+'\n'
     try:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
-            r=subprocess.run([_topil(),'-p','--tools','','--system-prompt',sys,'--output-format','json','--model',os.environ.get('CLAUDE_MODEL') or 'sonnet','--setting-sources','','--strict-mcp-config','--no-session-persistence'],input=prompt,capture_output=True,text=True,encoding='utf8',errors='replace',cwd=d,env=E,timeout=900)
-        j=json.loads(r.stdout)
+            r=subprocess.run([_topil(),'-p','--tools','','--system-prompt',sys,*F,'--model',os.environ.get('CLAUDE_MODEL') or 'opus','--setting-sources','','--strict-mcp-config','--no-session-persistence'],input=kir,capture_output=True,text=True,encoding='utf8',errors='replace',cwd=d,env=E,timeout=900)
+        j=json.loads(r.stdout) if not rasm else next((q for q in map(json.loads,filter(str.strip,r.stdout.splitlines())) if q.get('type')=='result'),{})
     except (OSError,ValueError,subprocess.SubprocessError) as x: print('claude',type(x).__name__); raise Xato('Claude javob bermadi') from None
     if j.get('is_error') or not j.get('result'): print('claude xato',r.returncode,j.get('subtype'),j.get('api_error_status')); raise Xato('Claude javob bermadi')
     print('claude ok',len(j['result'])); return ajrat(j['result'])
@@ -57,8 +62,8 @@ def javob(H,matn,loyiha):
 TAHRIR="""
 
 EDIT MODE. You get a finished storyboard with numbered shots and the changes the user wants. Do not rewrite the film: return ONLY JSON {"replace": {"7": full new shot object, ...}, "insert_after": {"9": [shot objects], ...}, "delete": [numbers], "custom_props": {only new or changed ones}, "title": only if it must change, "summary_uz": the updated story in simple Uzbek}. Leave out keys you do not need. Touch only the shots the change needs, but touch every one of them. "Faster" means a shorter dur or livelier acts."""
-def tahrir(eski,izoh):
-    S=eski['shots']; j=model('STORYBOARD:\n'+json.dumps({k:eski.get(k) for k in('title','summary_uz','custom_props')},ensure_ascii=False)+'\n'+'\n'.join(f'{i}: {json.dumps(s,ensure_ascii=False)}' for i,s in enumerate(S,1))+f'\n\nCHANGES THE USER WANTS:\n{izoh}',senariy.SYS+TAHRIR,.7)
+def tahrir(eski,izoh,fn=None):
+    S=eski['shots']; j=(fn or model)('STORYBOARD:\n'+json.dumps({k:eski.get(k) for k in('title','summary_uz','custom_props')},ensure_ascii=False)+'\n'+'\n'.join(f'{i}: {json.dumps(s,ensure_ascii=False)}' for i,s in enumerate(S,1))+f'\n\nCHANGES THE USER WANTS:\n{izoh}',senariy.SYS+TAHRIR,*(() if fn else (.7,)))
     D=lambda k:{str(a):b for a,b in j[k].items()} if isinstance(j.get(k),dict) else {}
     R,I=D('replace'),D('insert_after'); X={str(x) for x in j.get('delete') or []} if isinstance(j.get('delete'),list) else set(); C=D('custom_props')
     if not(R or I or X or C): raise Xato("o'zgarish chiqmadi")
@@ -71,3 +76,12 @@ def tahrir(eski,izoh):
     for k in('title','summary_uz'):
         if isinstance(j.get(k),str) and j[k].strip(): y[k]=j[k]
     return y
+KORIK="""The pictures are contact sheets of the film exactly as it will be drawn, each frame labelled with its shot number. Look at them like a demanding director BEFORE the final render, and fix what you SEE:
+- people or props covering each other, standing inside each other, cut off by the frame, floating without a reason, far too small or too big; empty or confusing frames; a focus that misses the important thing
+- custom props that are not recognisable: redraw them better
+- a story beat or joke a viewer without any text would not understand; a flat stretch; several look-alike shots in a row; a weak ending
+Keep the story, the title and everything that already works. Change only what is really wrong; if the film is fine, return {}. Leave out summary_uz unless the story changed."""
+def koril(raw,rasm):
+    """Claude looks at the drawn frames -> repaired storyboard, or None when nothing needs fixing"""
+    try: return tahrir(raw,KORIK,lambda p,s:claude(p,s,rasm))
+    except Xato as x: print('korik',x); return None
