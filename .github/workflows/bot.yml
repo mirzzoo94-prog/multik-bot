@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main             # a queued run must start from the newest state, not from the commit it was queued at
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

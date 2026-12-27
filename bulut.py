@@ -28,7 +28,7 @@ def yop():
     if g('commit','-q','-m','holat')==0:
         for _ in range(4):
             if g('push','-q')==0: return
-            g('pull','-q','--rebase'); time.sleep(2)
+            g('pull','-q','--rebase','-X','theirs') and g('rebase','--abort'); time.sleep(2)          # our newer state wins
         print('holat saqlanmadi')
 def sir(): return hashlib.sha256(('qongiroq'+os.environ['HOLAT_KALIT']).encode()).hexdigest()
 def qongiroq(yoq):

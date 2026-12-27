@@ -1,0 +1,21 @@
+name: claude-sinov
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  sinov:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          python -c "from multik import suhbat; suhbat.tanla('claude'); j=suhbat.claude('PROJECT: none yet\n\nCONVERSATION SO FAR:\n(empty)\n\nNEW MESSAGE FROM THE USER:\nsalom', suhbat.SYS); print('SINOV OK', j.get('do'), len(j.get('reply','')))"
