@@ -31,6 +31,8 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           OWNER_ID: ${{ secrets.OWNER_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
           HOLAT_KALIT: ${{ secrets.HOLAT_KALIT }}
           QONGIROQ: ${{ vars.QONGIROQ }}
           PYTHONIOENCODING: utf-8

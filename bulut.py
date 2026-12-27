@@ -43,7 +43,7 @@ def asosiy():
 def _asosiy():
     if not bot.TOKEN or not bot.EGA: sys.exit('TELEGRAM_TOKEN va OWNER_ID kerak')
     och(); t0=time.time(); oxirgi=0; yozildi=time.time(); eski=None
-    threading.Thread(target=bot.ishchi,daemon=True).start()
+    threading.Thread(target=bot.ishchi,daemon=True).start(); threading.Thread(target=bot.ishchi,args=(bot.GAP,),daemon=True).start()
     for n,L in bot.st['loyiha'].items():                     # finish what an interrupted run left behind, twice at most
         if L['holat'] in('navbat','video','yangi'):
             L['urinish']=L.get('urinish',0)+1
@@ -57,7 +57,7 @@ def _asosiy():
             try: bot.ishla(u)
             except Exception: traceback.print_exc()
         if r is None: time.sleep(5)
-        ish=bot.ISH.unfinished_tasks
+        ish=bot.ishlar()
         if ish or band: oxirgi=time.time()                   # the conversation clock starts again when the work is done
         band=bool(ish); h=repr(bot.st)
         if h!=eski and (r or time.time()-yozildi>30): yop(); eski=h; yozildi=time.time()

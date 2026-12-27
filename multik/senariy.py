@@ -136,20 +136,24 @@ def tozala(j,tur):
 def uzunlik(r): return sum(s['d'] for s in r['shots'])
 def yoz_reja(matn,tur,eski=None,izoh=None):
     """tur: short (about a minute) or long (about five minutes, written act by act)"""
+    from .suhbat import model, tahrir
+    if izoh and eski and eski.get('shots'):          # change only the shots that need it
+        try: j=tahrir(eski,izoh); return tozala(j,tur),j
+        except Xato as x: print('tahrir',x)
     if tur=='short':
         p=f'FORMAT: vertical Short, 55-75 seconds in total, 30 to 36 shots.\n\nSCENARIO FROM THE USER:\n{matn}'
         if izoh: p+=f'\n\nYour previous storyboard:\n{json.dumps(eski,ensure_ascii=False)}\n\nTHE USER WANTS THESE CHANGES (apply them, keep the rest):\n{izoh}'
         for q in range(3):
-            j=gemini(p,temp=1.0-.2*q)
+            j=model(p,temp=1.0-.2*q)
             try: r=tozala(j,tur)
             except Xato: continue
             if len(r['shots'])>=24 or q==2: return r,j
         raise Xato('reja chiqmadi')
     pl='You plan a 5 minute wordless comedy cartoon with the cast slim (skinny hero), cap (chubby rival), girl (clever), boss (bald man with a moustache). The user gives a scenario in any language. Keep all their plot points and expand it into 5 acts with rising conflict, running gags, a low point and a surprising ending. Return ONLY JSON {"title":..., "description":..., "tags":[...], "summary_uz": the story in simple Uzbek, 6-10 short sentences, "acts":[{"story": 120-180 words in English: exactly what happens, places, gags, how it ends and leads on}]} with exactly 5 acts.'
-    q=f'SCENARIO:\n{matn}'+(f'\n\nPrevious plan:\n{json.dumps((eski or {}).get("plan"),ensure_ascii=False)}\n\nCHANGES THE USER WANTS:\n{izoh}' if izoh else ''); plan=gemini(q,pl); acts=[a.get('story','') if isinstance(a,dict) else str(a) for a in plan.get('acts',[])][:6]
+    q=f'SCENARIO:\n{matn}'+(f'\n\nPrevious plan:\n{json.dumps((eski or {}).get("plan"),ensure_ascii=False)}\n\nCHANGES THE USER WANTS:\n{izoh}' if izoh else ''); plan=model(q,pl); acts=[a.get('story','') if isinstance(a,dict) else str(a) for a in plan.get('acts',[])][:6]
     if len(acts)<3: raise Xato('reja chiqmadi')
     J=dict(title=plan.get('title'),description=plan.get('description'),tags=plan.get('tags'),summary_uz=plan.get('summary_uz'),custom_props={},shots=[]); oxiri='nothing yet'
     for i,a in enumerate(acts):
         p=f'FORMAT: horizontal YouTube film in {len(acts)} acts. Write ONLY act {i+1}: 24 to 28 shots, 55-70 seconds.\nWHOLE STORY:\n'+'\n'.join(f'Act {k+1}: {x}' for k,x in enumerate(acts))+f'\n\nThe last shots of the previous act: {oxiri}\nCustom props already drawn (reuse by name): {list(J["custom_props"])}\n\nNow the storyboard of act {i+1}. '+('It ends the film.' if i==len(acts)-1 else 'Do not end the film; finish on a hook.')
-        j=gemini(p); J['custom_props'].update(j.get('custom_props') or {}); J['shots']+=j.get('shots') or []; oxiri=json.dumps((j.get('shots') or [])[-2:],ensure_ascii=False)[:1500]
-    return tozala(J,tur),dict(plan=plan)
+        j=model(p); J['custom_props'].update(j.get('custom_props') or {}); J['shots']+=j.get('shots') or []; oxiri=json.dumps((j.get('shots') or [])[-2:],ensure_ascii=False)[:1500]
+    return tozala(J,tur),dict(J,plan=plan)
