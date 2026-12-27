@@ -3,7 +3,7 @@ A scheduled run answers what is waiting, stays while there is work or a conversa
 Scenarios and chats are kept in holat.bin, encrypted with the HOLAT_KALIT secret, because the repository is public."""
 import hashlib, io, os, subprocess, sys, tarfile, threading, time, traceback
 import bot
-FAYL=os.path.join(bot.ROOT,'holat.bin'); SUHBAT=12*60; CHEGARA=5*3600
+FAYL=os.path.join(bot.ROOT,'holat.bin'); SUHBAT=40*60; CHEGARA=5*3600
 def _ssl(b,*a):
     if not os.environ.get('HOLAT_KALIT'): sys.exit('HOLAT_KALIT yoq')
     r=subprocess.run(['openssl','enc','-aes-256-cbc','-pbkdf2','-iter','200000',*a,'-pass','env:HOLAT_KALIT'],input=b,capture_output=True)
