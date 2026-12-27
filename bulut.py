@@ -37,6 +37,9 @@ def qongiroq(yoq):
     if not yoq:          # how the last knock went; deleting the webhook erases it
         w=bot.tg('getWebhookInfo') or {}; print('taqillash: bor',bool(w.get('url')),'kutgan',w.get('pending_update_count'),'xato',w.get('last_error_message'),round(time.time()-w['last_error_date']) if w.get('last_error_date') else '-','s oldin'); bot.tg('deleteWebhook',drop_pending_updates=False)
     elif url: print('qongiroq',bool(bot.tg('setWebhook',url=url+'/t',secret_token=sir(),allowed_updates=['message','callback_query'],max_connections=1)))
+    if yoq and url and (time.time()/3600+5)%24>=7:          # the first run of the morning wakes the bell; it then stays awake by itself
+        try: bot.requests.get(url,timeout=60)
+        except bot.requests.RequestException as x: print('qongiroq uxlayapti',type(x).__name__)
 def asosiy():
     qongiroq(False)
     try: _asosiy()

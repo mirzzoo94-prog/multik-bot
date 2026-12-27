@@ -25,7 +25,16 @@ class H(BaseHTTPRequestHandler):
         if s.path not in BOTLAR or not hmac.compare_digest(hashlib.sha256(x.encode()).hexdigest(),BOTLAR[s.path][1]): return s._j(403,'yoq')
         uygot(s.path); s._j(503,'keyinroq')
     def log_message(s,*a): pass
+def kunduz(): return (time.time()/3600+5)%24>=7          # 07:00-24:00 in Tashkent
+def uygoq():
+    """asleep, Render answers Telegram with 502 and does not wake up, so stay awake in the daytime. Not at night: the 750 free hours a month are shared with another service"""
+    url=os.environ.get('RENDER_EXTERNAL_URL'); n=int(os.environ.get('ORALIQ','600'))
+    while url:
+        time.sleep(n)
+        if not kunduz(): continue
+        try: urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'bell'}),timeout=60).close()
+        except Exception as x: print('uygoq xato',type(x).__name__,flush=True)
 def uygondik():
     """Render puts us to sleep after 15 quiet minutes and the knock that wakes us can get lost. Waking up means somebody knocked: ring for every bot (an empty run ends in seconds)."""
     for y in BOTLAR: print('uygondik',y,uygot(y),flush=True)
-if __name__=='__main__': threading.Thread(target=uygondik,daemon=True).start(); ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','10000'))),H).serve_forever()
+if __name__=='__main__': threading.Thread(target=uygondik,daemon=True).start(); threading.Thread(target=uygoq,daemon=True).start(); ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','10000'))),H).serve_forever()
