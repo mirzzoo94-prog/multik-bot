@@ -34,7 +34,8 @@ def sir(): return hashlib.sha256(('qongiroq'+os.environ['HOLAT_KALIT']).encode()
 def qongiroq(yoq):
     """while we run we read messages ourselves; when we leave, Telegram rings the bell for the next one"""
     url=os.environ.get('QONGIROQ','')
-    if not yoq: bot.tg('deleteWebhook',drop_pending_updates=False)
+    if not yoq:          # how the last knock went; deleting the webhook erases it
+        w=bot.tg('getWebhookInfo') or {}; print('taqillash: bor',bool(w.get('url')),'kutgan',w.get('pending_update_count'),'xato',w.get('last_error_message'),round(time.time()-w['last_error_date']) if w.get('last_error_date') else '-','s oldin'); bot.tg('deleteWebhook',drop_pending_updates=False)
     elif url: print('qongiroq',bool(bot.tg('setWebhook',url=url+'/t',secret_token=sir(),allowed_updates=['message','callback_query'],max_connections=1)))
 def asosiy():
     qongiroq(False)

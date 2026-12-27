@@ -20,6 +20,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(s): s._j(200,('kalit bor' if KALIT else 'kalit yoq')+f', {len(BOTLAR)} bot')
     do_HEAD=do_GET
     def do_POST(s):
+        print('taqillash',s.path if s.path in BOTLAR else '?',flush=True)
         s.rfile.read(min(int(s.headers.get('Content-Length') or 0),1<<20)); x=s.headers.get('X-Telegram-Bot-Api-Secret-Token','')
         if s.path not in BOTLAR or not hmac.compare_digest(hashlib.sha256(x.encode()).hexdigest(),BOTLAR[s.path][1]): return s._j(403,'yoq')
         uygot(s.path); s._j(503,'keyinroq')
