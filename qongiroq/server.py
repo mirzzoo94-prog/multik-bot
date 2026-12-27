@@ -24,4 +24,7 @@ class H(BaseHTTPRequestHandler):
         if s.path not in BOTLAR or not hmac.compare_digest(hashlib.sha256(x.encode()).hexdigest(),BOTLAR[s.path][1]): return s._j(403,'yoq')
         uygot(s.path); s._j(503,'keyinroq')
     def log_message(s,*a): pass
-if __name__=='__main__': ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','10000'))),H).serve_forever()
+def uygondik():
+    """Render puts us to sleep after 15 quiet minutes and the knock that wakes us can get lost. Waking up means somebody knocked: ring for every bot (an empty run ends in seconds)."""
+    for y in BOTLAR: print('uygondik',y,uygot(y),flush=True)
+if __name__=='__main__': threading.Thread(target=uygondik,daemon=True).start(); ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','10000'))),H).serve_forever()
