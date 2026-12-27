@@ -47,12 +47,12 @@ def asosiy():
 def _asosiy():
     if not bot.TOKEN or not bot.EGA: sys.exit('TELEGRAM_TOKEN va OWNER_ID kerak')
     och(); t0=time.time(); oxirgi=0; yozildi=time.time(); eski=None
-    threading.Thread(target=bot.ishchi,daemon=True).start(); threading.Thread(target=bot.ishchi,args=(bot.GAP,),daemon=True).start()
+    threading.Thread(target=bot.ishchi,daemon=True).start(); [threading.Thread(target=bot.ishchi,args=(Q,),daemon=True).start() for Q in(bot.GAP,bot.REJA)]
     for n,L in bot.st['loyiha'].items():                     # finish what an interrupted run left behind, twice at most
         if L['holat'] in('navbat','video','yangi'):
             L['urinish']=L.get('urinish',0)+1
             if L['urinish']>2: L['holat']='xato'; bot.ayt(L['chat'],"😕 Bu video ikki marta yasalmay qoldi. Senariyni biroz o'zgartirib qayta yuboring."); continue
-            bot.ISH.put((bot.reja_ish if L['holat']=='yangi' else bot.video_ish,L['chat'],n)); oxirgi=time.time()
+            bot.navbat(L['chat'],bot.reja_ish if L['holat']=='yangi' else bot.video_ish,n); oxirgi=time.time()
     print('bot ishladi',flush=True); band=False
     while time.time()-t0<CHEGARA:
         r=bot.tg('getUpdates',offset=bot.st['offset'],timeout=25 if oxirgi else 3,allowed_updates=['message','callback_query'])

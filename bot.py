@@ -10,7 +10,7 @@ for f in ('.env','.env.gemini'):
 os.environ['MULTIK_TMP']=TMP
 from multik import senariy, musiqa, suhbat
 TOKEN=os.environ.get('TELEGRAM_TOKEN',''); EGA={int(x) for x in os.environ.get('OWNER_ID','').replace(' ','').split(',') if x}
-HOLAT=os.path.join(DATA,'holat.json'); qulf=threading.RLock(); ISH=queue.Queue(); GAP=queue.Queue()          # GAP: chat answers do not wait behind a render
+HOLAT=os.path.join(DATA,'holat.json'); qulf=threading.RLock(); ISH=queue.Queue(); GAP=queue.Queue(); REJA=queue.Queue()          # storyboards are written while another film is drawn; GAP: chat answers do not wait behind a render
 BULUT=bool(os.environ.get('GITHUB_ACTIONS'))
 KB={'keyboard':[['💬 Suhbatlashib yasash'],['📱 Short','🎬 Long'],['ℹ️ Yordam']],'resize_keyboard':True}
 NOM={'short':'📱 Short (tik, taxminan 1 daqiqa)','long':'🎬 Long (yotiq, 4-5 daqiqa)'}
@@ -40,7 +40,16 @@ def saqla():
         os.makedirs(DATA,exist_ok=True); json.dump(st,open(HOLAT+'.t','w',encoding='utf8'),ensure_ascii=False); os.replace(HOLAT+'.t',HOLAT)
 st=yukla()
 def tugma(n,tayyor=False): return {'inline_keyboard':[[{'text':'🔁 Qayta yasa' if tayyor else '✅ Yasa','callback_data':f'yasa:{n}'},{'text':"✏️ O'zgartir",'callback_data':f'ozg:{n}'}]]+([] if tayyor else [[{'text':'🎲 Boshqacha qil','callback_data':f'yana:{n}'},{'text':'❌ Bekor','callback_data':f'bekor:{n}'}]])}
+RJ={}; OLD=[]; KUT=set(); LQ={}          # storyboards on their way per project; chats of the renders ahead; renders waiting for their storyboard; a lock per project
+def lq(n):
+    with qulf: return LQ.setdefault(str(n),threading.RLock())
 def reja_ish(c,n,izoh=None):
+    n=str(n)
+    try:
+        with lq(n): return _reja_ish(c,n,izoh)
+    finally:
+        with qulf: RJ[n]=max(0,RJ.get(n,0)-1)
+def _reja_ish(c,n,izoh):
     L=st['loyiha'][str(n)]; p=os.path.join(DATA,f'{n}.json'); eski=None
     if izoh and os.path.exists(p+'.raw'): eski=json.load(open(p+'.raw',encoding='utf8'))
     tg('sendChatAction',chat_id=c,action='typing')
@@ -48,8 +57,8 @@ def reja_ish(c,n,izoh=None):
     try: r,raw=senariy.yoz_reja(L['matn']+('\n(Earlier wishes: '+'; '.join(L['izoh'])+')' if L['izoh'] else ''),L['tur'],eski,izoh)
     except senariy.Xato as x: return ayt(c,f"😕 Senariyni sahnalarga bo'lib bo'lmadi ({x}). Birozdan keyin qayta urinib ko'ring.",reply_markup=tugma(n))
     if izoh: L['izoh'].append(izoh)
-    json.dump(r,open(p,'w',encoding='utf8'),ensure_ascii=False); json.dump(raw,open(p+'.raw','w',encoding='utf8'),ensure_ascii=False); L['holat']='reja'; L.pop('korildi',None); saqla(); d=senariy.uzunlik(r)
-    ayt(c,f"🎬 {r['title']}\n\n{r['summary']}\n\n🎥 {len(r['shots'])-1} ta sahna, {int(d//60)}:{int(d%60):02d}\n\nYasaymi?",reply_markup=tugma(n))
+    json.dump(r,open(p,'w',encoding='utf8'),ensure_ascii=False); json.dump(raw,open(p+'.raw','w',encoding='utf8'),ensure_ascii=False); L.pop('korildi',None); d=senariy.uzunlik(r); keyin=n in KUT; L['holat']='navbat' if keyin else 'reja'; saqla()
+    ayt(c,f"🎬 {r['title']}\n\n{r['summary']}\n\n🎥 {len(r['shots'])-1} ta sahna, {int(d//60)}:{int(d%60):02d}\n\n"+("🎨 Endi chizaman." if keyin else "Yasaymi?"),reply_markup=None if keyin else tugma(n))
 def korik_ish(c,n,p):
     """the owner's films: Claude looks at the frames and repairs the storyboard before the render"""
     L=st['loyiha'][str(n)]
@@ -68,11 +77,22 @@ def korik_ish(c,n,p):
     L['korildi']=1; saqla()
     if m: tg('editMessageText',chat_id=c,message_id=m['message_id'],text="👀 Kadrlarni ko'rdim, kamchiliklarini tuzatdim." if son else "👀 Kadrlarni ko'rib chiqdim.")
 def video_ish(c,n):
-    p=os.path.join(DATA,f'{n}.json'); L=st['loyiha'][str(n)]
+    n=str(n)
+    try: _video_ish(c,n)
+    finally:
+        KUT.discard(n)
+        if OLD: OLD.pop(0)
+def _video_ish(c,n):
+    p=os.path.join(DATA,f'{n}.json'); L=st['loyiha'][n]; kutdi=False
+    while RJ.get(n): kutdi=True; time.sleep(.5)
+    if kutdi and not os.path.exists(p): L['holat']='xato'; return saqla()          # the storyboard failed and the user knows
     if not os.path.exists(p): return ayt(c,"Bu loyihaning rejasi topilmadi. Senariyni qayta yuboring.")
-    try: korik_ish(c,n,p)
-    except Exception as x: print('korik xato',type(x).__name__)          # a review must never stop the film
-    r=json.load(open(p,encoding='utf8')); d=senariy.uzunlik(r); out=os.path.join(DATA,f'multik_{n}.mp4'); L['holat']='video'; saqla()
+    with lq(n):
+        try: korik_ish(c,n,p)
+        except Exception as x: print('korik xato',type(x).__name__)          # a review must never stop the film
+        r=json.load(open(p,encoding='utf8')); KUT.discard(n)
+    p=os.path.join(DATA,f'chiz_{n}.json'); json.dump(r,open(p,'w',encoding='utf8'),ensure_ascii=False)          # an edit during the drawing must not touch this film
+    d=senariy.uzunlik(r); out=os.path.join(DATA,f'multik_{n}.mp4'); L['holat']='video'; saqla()
     m=ayt(c,f"🎨 Chizyapman... taxminan {max(3,round(d*24*(.07 if BULUT else .2)/60))} daqiqa.",reply_markup=None); t0=time.time(); oxir=0; log=[]
     os.makedirs(TMP,exist_ok=True); fl=0x4000 if os.name=='nt' else 0          # below-normal priority: the PC stays usable
     P=subprocess.Popen([sys.executable,'-u','-m','multik.yasa',p,out,'4' if BULUT else '2'],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace',creationflags=fl,env={**os.environ,'PYTHONIOENCODING':'utf-8'})
@@ -103,9 +123,9 @@ def gap_ish(c,t):
     elif j['do']=='edit': navbat(c,reja_ish,n,j['changes'])
     elif j['do']=='render':
         if L['holat'] in('navbat','video'): return ayt(c,'Bu video allaqachon yasalyapti 🙂')
-        if not os.path.exists(p): return navbat(c,reja_ish,n)
+        if not os.path.exists(p) and not RJ.get(n): navbat(c,reja_ish,n)
         L['holat']='navbat'; saqla(); navbat(c,video_ish,n)
-def ishlar(): return ISH.unfinished_tasks+GAP.unfinished_tasks
+def ishlar(): return ISH.unfinished_tasks+GAP.unfinished_tasks+REJA.unfinished_tasks
 def ishchi(Q=ISH):
     while True:
         f,*a=Q.get()
@@ -113,8 +133,17 @@ def ishchi(Q=ISH):
         except Exception: traceback.print_exc(); ayt(a[0],"😕 Kutilmagan xato chiqdi. Yana bir marta urinib ko'ring.")
         finally: Q.task_done()
 def navbat(c,f,*a):
-    n=ISH.unfinished_tasks; ISH.put((f,c,*a)); 
-    if n: ayt(c,f"⏳ Navbatga qo'shildi, oldinda {n} ta ish bor.")
+    n=str(a[0])
+    if f is reja_ish:
+        with qulf: RJ[n]=RJ.get(n,0)+1
+        k=REJA.unfinished_tasks; REJA.put((f,c,*a))
+        if k: ayt(c,f"⏳ Oldin boshlangan {k} ta rejani tugatib, keyin shunisini yozaman.")
+        return
+    with qulf: oldin=list(OLD); OLD.append(c); KUT.add(n)
+    ISH.put((f,c,*a))
+    if any(q!=c for q in oldin): ayt(c,"⏳ Hozir boshqa foydalanuvchining videosi chizilyapti. U tugashi bilan sizniki boshlanadi.")
+    elif oldin: ayt(c,"⏳ Oldingi videongizni chizib bo'lib, darrov shunisini boshlayman.")
+    elif RJ.get(n): ayt(c,"✍️ Rejasini yozib bo'lishim bilan darrov chizaman.")
 def ruxsat(c,u): return u in EGA or c in st['guruh'] or str(u) in st['azo']
 def sora(c,f):
     """a stranger pressed Start in private: ask the owner once"""
@@ -167,7 +196,7 @@ def bosish(q):
     if not L or L['chat']!=c: return ayt(c,'Bu loyiha topilmadi.')
     if a=='yasa':
         if L['holat'] in('navbat','video'): return ayt(c,'Bu video allaqachon yasalyapti 🙂')
-        if not os.path.exists(os.path.join(DATA,b+'.json')): return navbat(c,reja_ish,b)
+        if not os.path.exists(os.path.join(DATA,b+'.json')) and not RJ.get(b): navbat(c,reja_ish,b)
         L['holat']='navbat'; saqla(); navbat(c,video_ish,b)
     elif a=='ozg' and L.get('gap'): g=s.get('gap') or dict(H=[]); g['n']=b; s.clear(); s['gap']=g; saqla(); ayt(c,"✏️ Nimani o'zgartiray? Yozing.")
     elif a=='ozg': s.clear(); s['ozg']=b; saqla(); ayt(c,"✏️ Nimani o'zgartiray? Yozing.")
@@ -186,10 +215,10 @@ def asosiy():
     try: s.bind(('127.0.0.1',47653))         # one copy only
     except OSError: (print('bot allaqachon ishlayapti'),sys.exit(3))
     if not TOKEN or not EGA: (print('.env da TELEGRAM_TOKEN va OWNER_ID kerak'),sys.exit(3))
-    threading.Thread(target=ishchi,daemon=True).start(); threading.Thread(target=ishchi,args=(GAP,),daemon=True).start()
+    threading.Thread(target=ishchi,daemon=True).start(); [threading.Thread(target=ishchi,args=(Q,),daemon=True).start() for Q in(GAP,REJA)]
     for n,L in st['loyiha'].items():                       # finish what a restart interrupted
-        if L['holat'] in('navbat','video'): ISH.put((video_ish,L['chat'],n))
-        elif L['holat']=='yangi': ISH.put((reja_ish,L['chat'],n))
+        if L['holat'] in('navbat','video'): navbat(L['chat'],video_ish,n)
+        elif L['holat']=='yangi': navbat(L['chat'],reja_ish,n)
     threading.Thread(target=uygoq,daemon=True).start()
     print('bot ishladi',flush=True)
     while True:
