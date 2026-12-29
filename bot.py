@@ -8,7 +8,7 @@ for f in ('.env','.env.gemini'):
         for l in open(os.path.join(ROOT,f),encoding='utf-8-sig'):
             if '=' in l and not l.startswith('#'): k,v=l.strip().split('=',1); os.environ.setdefault(k.strip(),v.strip().strip('"'))
 os.environ['MULTIK_TMP']=TMP
-from multik import senariy, musiqa, suhbat
+from multik import senariy, musiqa, insta, suhbat
 TOKEN=os.environ.get('TELEGRAM_TOKEN',''); EGA={int(x) for x in os.environ.get('OWNER_ID','').replace(' ','').split(',') if x}
 HOLAT=os.path.join(DATA,'holat.json'); qulf=threading.RLock(); ISH=queue.Queue(); GAP=queue.Queue(); REJA=queue.Queue()          # storyboards are written while another film is drawn; GAP: chat answers do not wait behind a render
 BULUT=bool(os.environ.get('GITHUB_ACTIONS'))
@@ -103,7 +103,10 @@ def _video_ish(c,n):
     w,h=('720','1280') if L['tur']=='short' else ('1280','720'); tg('sendChatAction',chat_id=c,action='upload_video')
     ok=tg('sendVideo',files={'video':(f'multik_{n}.mp4',out,'video/mp4')},chat_id=str(c),caption=r['title'][:900],width=w,height=h,duration=str(int(d)),supports_streaming='true',reply_markup=json.dumps(tugma(n,True)))
     if not ok: L['holat']='xato'; saqla(); return ayt(c,"Video tayyor, lekin Telegramga yuborib bo'lmadi. Tugmani bossangiz, qayta urinaman.",reply_markup=tugma(n))
-    L['holat']='tayyor'; saqla(); ayt(c,'📋 YouTube uchun:\n\n'+r['title']+('\n\n' if L['tur']=='long' else ' #shorts\n\n')+r['description']+'\n\n'+musiqa.mualliflik(r)+'\n\n'+', '.join(r['tags'])); print('yuborildi',n,round(time.time()-t0),'s')
+    L['holat']='tayyor'; saqla(); ayt(c,'📋 YouTube uchun:\n\n'+r['title']+('\n\n' if L['tur']=='long' else ' #shorts\n\n')+r['description']+'\n\n'+musiqa.mualliflik(r)+'\n\n'+', '.join(r['tags'])); insta_ish(c,r); print('yuborildi',n,round(time.time()-t0),'s')
+def insta_ish(c,r):
+    try: t,e=insta.xabar(r); ayt(c,t,entities=e)
+    except Exception as x: print('insta xato',type(x).__name__)          # the film is already delivered
 def claude_bor(c): return c in EGA and bool(os.environ.get('CLAUDE_CODE_OAUTH_TOKEN'))      # a subscription serves its owner only, never the members
 def gap_ish(c,t):
     """one turn of the conversation"""
